@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Проверки езды — Снежная долина</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px clamp(12px, 4vw, 48px) 60px;
+        background: #0e1622;
+        color: #eaf2fb;
+        font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      .lead {
+        color: #9fb2c8;
+        margin: 0 0 20px;
+        max-width: 70ch;
+      }
+      .lead a {
+        color: #63d8ff;
+      }
+      .summary {
+        padding: 14px 18px;
+        border-radius: 12px;
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 16px;
+      }
+      .summary.ok {
+        background: rgba(60, 160, 110, 0.18);
+        border: 1px solid rgba(90, 220, 160, 0.5);
+        color: #8ef0c0;
+      }
+      .summary.bad {
+        background: rgba(180, 60, 60, 0.2);
+        border: 1px solid rgba(255, 120, 110, 0.55);
+        color: #ff9d92;
+      }
+      .case {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        gap: 8px;
+        align-items: baseline;
+        padding: 7px 12px;
+        border-bottom: 1px solid rgba(190, 214, 240, 0.1);
+      }
+      .case.ok .mark {
+        color: #7ee2a8;
+      }
+      .case.bad .mark {
+        color: #ff8d80;
+      }
+      .case .ms {
+        color: #7f93a9;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+      }
+      .err {
+        grid-column: 2 / 4;
+        color: #ffb3a8;
+        background: rgba(120, 30, 30, 0.25);
+        border-radius: 8px;
+        padding: 6px 10px;
+        margin-top: 4px;
+        font-family: Consolas, monospace;
+        font-size: 12.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Проверки езды без картинки</h1>
+    <p class="lead">
+      Здесь гоняется только математика из <code>src/sim/*</code> — ни three.js, ни canvas. Если эти проверки
+      зелёные, езда, объезд, костры и лавина работают, даже если отрисовка сломана.
+      <a href="./index.html">Вернуться к игре</a>.
+    </p>
+    <div id="out">Считаем…</div>
+
+    <script type="module">
+      import { renderInto } from './tests/tests.js';
+      const out = document.getElementById('out');
+      out.textContent = '';
+      await renderInto(out);
+    </script>
+  </body>
+</html>

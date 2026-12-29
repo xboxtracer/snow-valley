@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0e1622" />
+    <title>Снежная долина — всадник и лавина</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles/main.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body class="loading">
+    <div id="app">
+      <canvas id="gl"></canvas>
+
+      <!-- Приборы. Что показывать — решает ступень (src/stage.js). -->
+      <div id="hud">
+        <div id="hud-top">
+          <div id="target-line" class="hidden">До костра —</div>
+        </div>
+
+        <div id="hud-left">
+          <div class="stat" id="block-time">
+            <span class="label">Время</span><span id="stat-time" class="value">1:15.00</span>
+          </div>
+          <div class="stat" id="block-gap">
+            <span class="label">До лавины</span><span id="stat-gap" class="value">—</span>
+          </div>
+          <div class="stat" id="block-score">
+            <span class="label">Костры</span><span id="stat-score" class="value">0 из 8</span>
+          </div>
+          <div class="stat">
+            <span class="label">Ход</span><span id="stat-gait" class="value">стоит</span>
+          </div>
+          <div class="stat">
+            <span class="label">Скорость</span><span id="stat-speed" class="value">0.0 м/с</span>
+          </div>
+        </div>
+
+        <div id="toast" class="toast"></div>
+        <div id="controls-hint"></div>
+      </div>
+
+      <!-- Джойстик: круг слева внизу с ручкой внутри. -->
+      <div id="joystick" class="joystick hidden" aria-label="Джойстик управления">
+        <div id="joystick-handle" class="handle"></div>
+        <span class="ring-hint"></span>
+      </div>
+      <div id="mouse-stick" aria-hidden="true"></div>
+
+      <!-- Переключатель ступеней 0..10 -->
+      <div id="stage-bar">
+        <label for="stage-select">Ступень</label>
+        <select id="stage-select"></select>
+        <span id="stage-note"></span>
+      </div>
+
+      <div id="overlay-end" class="overlay hidden">
+        <div class="panel">
+          <h1 id="end-title">Заезд окончен</h1>
+          <p id="end-body"></p>
+          <p id="end-best" class="best"></p>
+          <button id="btn-restart" class="primary">Скакать ещё раз</button>
+          <p class="tiny">Клавиша R — новый заезд. Ступень переключается в правом верхнем углу.</p>
+        </div>
+      </div>
+
+      <div id="overlay-error" class="overlay hidden">
+        <div class="panel">
+          <h1>Что-то упало</h1>
+          <pre id="error-text"></pre>
+          <p><a id="btn-stage0" class="primary" href="?stage=0">Уйти на ступень 0</a></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

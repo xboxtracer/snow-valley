@@ -1,0 +1,19 @@
+# Большой локальный numpy для tools/erode.py — не в репозиторий.
+# На новой машине при необходимости: pip install numpy
+tools/_deps/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Редакторы / ОС
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Временное
+*.log
+*.tmp
