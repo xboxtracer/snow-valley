@@ -93,7 +93,7 @@ export function createHorse() {
     group.position.set(ride.x, ride.y + 0.08, ride.z);
     group.rotation.y = ride.heading;
 
-    // Наклон корпуса по рельефу (только ступень 9), плавно.
+    // Наклон корпуса по рельефу (только со ступени 1), плавно.
     const pitch = ride.pitchTarget ?? 0;
     const roll = ride.rollTarget ?? 0;
     group.rotation.x = damp(group.rotation.x, pitch, 6, dt);

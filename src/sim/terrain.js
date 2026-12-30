@@ -1,7 +1,7 @@
 // src/sim/terrain.js — РЕЛЬЕФ долины. Чистая математика, без three.js и DOM.
 //
 // Долина вытянута вдоль +Z: впереди подъём в гору, по бортам — стены.
-// Пока ступень < 9, рельеф плоский (mountains: false) — ступень 0 работает всегда.
+// Пока ступень < 1, рельеф плоский (mountains: false) — ступень 0 работает всегда.
 //
 // Наружу: createTerrain({...}) -> { heightAt, slopeAt, gradientAt, clampToBounds, mesh }
 // mesh — простые массивы вершин/индексов, чтобы отрисовка была отдельно от рельефа.
@@ -15,7 +15,7 @@ export const DEFAULTS = {
   zMin: -150,
   zMax: 380,
   cell: 6, // шаг сетки для меша
-  mountains: false, // ступень 9
+  mountains: false, // включается со ступени 1
   mountainHeight: 105,
   riseUp: 52, // насколько дальний конец долины выше ближнего
   bumpAmp: 14,
@@ -27,7 +27,7 @@ export function createTerrain(options = {}) {
   const o = { ...DEFAULTS, ...options };
 
   // Если готова вырезанная водой карта (tools/erode.py) — берём настоящий рельеф.
-  // Иначе всё как прежде: до ступени 9 земля плоская, и ступень 0 работает всегда.
+  // Иначе всё как прежде: до ступени 1 земля плоская, и ступень 0 работает всегда.
   if (o.map && o.mountains) return createMapTerrain(o.map, { seed: o.seed });
 
   const seed = o.seed | 0;

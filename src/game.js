@@ -12,6 +12,9 @@ import { createHorse } from './view/horse.js';
 import { createRider } from './view/rider.js';
 import { createCampfireView } from './view/campfire.js';
 import { createDeerView } from './view/deer.js';
+import { loadModels } from './view/models.js';
+import { createAnimalModel, ANIMAL_LEG_LENGTH } from './view/animal-model.js';
+import { createRiderModel } from './view/rider-model.js';
 import { createSnow } from './view/snow.js';
 import { createAvalancheView } from './view/avalanche.js';
 import { createHud } from './view/hud.js';
@@ -73,16 +76,90 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
   buildCampfireView();
 
   // --- Конь и всадник ---
+  // Ступени 0..2 — конь и всадник из кубиков. Ступень 3 подменяет их настоящими
+  // моделями, когда те догрузятся; до этого видно кубики — игра не ждёт загрузки.
   views.horse = createHorse();
   scene.add(views.horse.group);
   views.rider = createRider();
   views.rider.group.position.set(views.horse.saddle.x, views.horse.saddle.y, views.horse.saddle.z);
   views.horse.body.add(views.rider.group);
 
+  const useModels = stage.has('models');
+  const modelBit = useModels ? loadModels() : null;
+  // Скольжение копыт настоящего коня (м) — по нему проверяем, что копыто не едет.
+  let hoofSlip = 0;
+  if (modelBit) {
+    modelBit
+      .then((gltf) => {
+        const horseModel = createAnimalModel(gltf.horse, {
+          name: 'horseModel',
+          legLength: ANIMAL_LEG_LENGTH.horse,
+        });
+        scene.add(horseModel.group);
+
+        const riderModel = createRiderModel(gltf.rider);
+        riderModel.group.position.set(0, 0.72, -0.22); // точка седла на спине модели
+        horseModel.group.add(riderModel.group);
+
+        views.cubeHorse = views.horse;
+        views.cubeRider = views.rider;
+        views.horse = {
+          group: horseModel.group,
+          update(ride, dt) {
+            horseModel.place(ride.x, ride.y, ride.z, ride.heading, ride.pitchTarget ?? 0, ride.rollTarget ?? 0, dt);
+            // Путь берём у симуляции: копыта закрепляются по нему, а не по speed·dt.
+            const gait = horseModel.move(ride.speed, dt, ride.distance);
+            let m = 0;
+            for (const leg of Object.keys(gait.slipMax)) m = Math.max(m, gait.slipMax[leg]);
+            hoofSlip = m;
+          },
+        };
+        views.rider = { group: riderModel.group, update: (ride, dt) => riderModel.update(ride, dt) };
+        views.cubeHorse.group.visible = false;
+      })
+      .catch((err) => console.warn('Модели не загрузились, остаёмся на кубиках:', err?.message || err));
+  }
+
   // --- Олени, снег, лавина ---
   if (world.deer) {
     views.deer = createDeerView(world.deer);
     scene.add(views.deer.group);
+    if (modelBit) {
+      modelBit
+        .then((gltf) => {
+          const group = new THREE.Group();
+          group.name = 'deerModel';
+          const items = world.deer.list.map((d) => {
+            const animal = createAnimalModel(gltf.deer, {
+              name: 'deerModel',
+              legLength: ANIMAL_LEG_LENGTH.deer,
+            });
+            animal.group.scale.setScalar(d.scale ?? 1);
+            group.add(animal.group);
+            return { deer: d, animal, dist: 0, prevX: d.x, prevZ: d.z };
+          });
+          scene.add(group);
+          views.cubeDeer = views.deer;
+          views.deer = {
+            group,
+            update(dt) {
+              for (const it of items) {
+                const d = it.deer;
+                // Путь оленя считаем по смещению: копыта закрепляем по нему же.
+                it.dist += Math.hypot(d.x - it.prevX, d.z - it.prevZ);
+                it.prevX = d.x;
+                it.prevZ = d.z;
+                it.animal.place(d.x, d.y, d.z, d.heading, 0, 0, dt);
+                it.animal.move(d.speed, dt, it.dist);
+              }
+            },
+          };
+          views.cubeDeer.group.visible = false;
+        })
+        .catch(() => {
+          /* конь уже пожалуется в консоль — здесь молчим */
+        });
+    }
   }
   if (stage.has('snow')) {
     views.snow = createSnow({ count: stage.has('polish') ? 1800 : 1200 });
@@ -194,7 +271,7 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
       smoothRate: stage.has('polish') ? 6.5 : 9,
     });
 
-    hud.render(world, { camera: ctx.camera, dt: dtReal });
+    hud.render(world, { camera: ctx.camera, dt: dtReal, hoofSlip });
     ctx.renderer.render(scene, ctx.camera);
     if (typeof globalThis.onGameFrame === 'function') globalThis.onGameFrame(world);
   }
@@ -204,11 +281,9 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
     running = true;
     last = performance.now();
     acc = 0;
-    // На нижних ступенях игра ещё не собрана полностью — подсказываем, где искать остальное.
-    if (stage.index < 1) {
-      hud.toast('Ступень 0 — только езда. Костры и лавина со ступени 5: переключатель справа сверху.', 'warn');
-    } else if (!stage.has('campfires')) {
-      hud.toast(`${stage.title}. Без цели — просто езда.`, 'warn');
+    // Ступень 0 — вся игра по первому промту; выше добавляются рельеф, лес и модели.
+    if (stage.index === 0) {
+      hud.toast('Ступень 0 — вся база по первому промту. Плоская долина.', 'warn');
     }
     requestAnimationFrame(frame);
   }
@@ -239,5 +314,5 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
 
   hud.refs.restart?.addEventListener('click', restart);
 
-  return { world, ctx, views, hud, stage, start, stop, restart, syncVisual };
+  return { world, ctx, views, hud, stage, start, stop, restart, syncVisual, get hoofSlip() { return hoofSlip; } };
 }

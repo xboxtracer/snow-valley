@@ -16,6 +16,8 @@ export function createHud(stage) {
     timeBlock: el('block-time'),
     scoreBlock: el('block-score'),
     gait: el('stat-gait'),
+    slip: el('stat-slip'),
+    slipBlock: el('block-slip'),
     targetLine: el('target-line'),
     arrow: el('target-arrow'),
     toast: el('toast'),
@@ -40,10 +42,12 @@ export function createHud(stage) {
   let showTime = stage.has('hud') || stage.has('avalanche') || stage.has('campfires');
   let showScore = stage.has('campfires');
   let showGap = stage.has('avalanche');
+  const showSlip = stage.has('models');
 
   if (refs.timeBlock) refs.timeBlock.classList.toggle('hidden', !showTime);
   if (refs.scoreBlock) refs.scoreBlock.classList.toggle('hidden', !showScore);
   if (refs.gapBlock) refs.gapBlock.classList.toggle('hidden', !showGap);
+  if (refs.slipBlock) refs.slipBlock.classList.toggle('hidden', !showSlip);
   if (refs.stageNote) {
     refs.stageNote.textContent = `${stage.title}${stage.note ? ' — ' + stage.note : ''}`;
   }
@@ -140,6 +144,11 @@ export function createHud(stage) {
     }
     if (showScore && refs.score) {
       refs.score.textContent = `${world.lit} из ${world.rules.firesTotal}`;
+    }
+    if (showSlip && refs.slip) {
+      const mm = (ctx2.hoofSlip ?? 0) * 1000;
+      refs.slip.textContent = `${mm.toFixed(0)} мм`;
+      refs.slip.classList.toggle('danger', mm > 20);
     }
 
     updateArrow(world, ctx2.camera);

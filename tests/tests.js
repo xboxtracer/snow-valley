@@ -10,6 +10,17 @@ import { createRideState, stepRide, gaitFromThrottle, findBlockingObstacle } fro
 import { createCampfires, updateCampfires, findTarget } from '../src/sim/campfires.js';
 import { createAvalanche, stepAvalanche } from '../src/sim/avalanche.js';
 import { createInput, setKeys, setStick, stepInput, stickToInput } from '../src/sim/controls.js';
+import {
+  createGaitState,
+  stepGait,
+  gaitWeights,
+  dominantGait,
+  legPose,
+  bodyPose,
+  riderPost,
+  GAIT_FOOTFALL,
+  LEGS,
+} from '../src/sim/gait.js';
 import { createMapTerrain, loadMap } from '../src/sim/heightmap.js';
 import { getStage } from '../src/stage.js';
 
@@ -111,10 +122,10 @@ test('Карта: долина ровная, борта высокие, края
   assert(m.colors && m.colors.length === m.positions.length, 'нет цвета вершин');
 });
 
-test('Карта: мир со ступенью 10 едет по настоящему рельефу', async () => {
+test('Карта: мир со ступенью 1 едет по настоящему рельефу', async () => {
   const { fetchImpl } = fakeMap();
   const map = await loadMap('data/', fetchImpl);
-  const world = createWorld({ stage: 10, seed: 5, map });
+  const world = createWorld({ stage: 1, seed: 5, map });
   assert(world.terrain.kind === 'map', 'рельеф не карта');
   simulate(world, 2, { throttle: 1, steer: 0 });
   assert(world.ride.z > 1, 'конь не поехал');
@@ -133,7 +144,7 @@ test('Аллюры: газ задаёт ход', () => {
 
 test('Аллюры: рысь и галоп быстрее шага', () => {
   const run = (throttle) => {
-    const world = createWorld({ stage: 1, seed: 5 });
+    const world = createWorld({ stage: 0, seed: 5 });
     simulate(world, 7, { throttle, steer: 0 });
     return world.ride.speed;
   };
@@ -157,7 +168,7 @@ test('Без нажатий конь стоит на месте', () => {
 });
 
 test('Отпустил газ — останавливается', () => {
-  const world = createWorld({ stage: 1, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 4, { throttle: 1, steer: 0 });
   assert(world.ride.speed > 10, 'не разогнался');
   simulate(world, 3, { throttle: 0, steer: 0 });
@@ -165,7 +176,7 @@ test('Отпустил газ — останавливается', () => {
 });
 
 test('Осаживание: конь пятится', () => {
-  const world = createWorld({ stage: 1, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 3, { throttle: -0.85, steer: 0 });
   assert(world.ride.speed < 0, 'скорость не отрицательная');
   assert(world.ride.z < -1, 'конь не отъехал назад');
@@ -173,7 +184,7 @@ test('Осаживание: конь пятится', () => {
 });
 
 test('Разворот на месте: всадник поворачивает, не смещаясь', () => {
-  const world = createWorld({ stage: 1, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 1.5, { throttle: 0, steer: 1 });
   assert(Math.abs(world.ride.heading) > 1, 'не повернул');
   assert(Math.hypot(world.ride.x, world.ride.z) < 0.2, 'укатился при развороте');
@@ -182,9 +193,9 @@ test('Разворот на месте: всадник поворачивает,
 // ---------------------------------------------------------------- живой конь и препятствия
 
 test('Езда без препятствий: никакого объезда', () => {
-  const world = createWorld({ stage: 2, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 5, { throttle: 1, steer: 0 });
-  assert(world.obstacles.length === 0, 'на ступени 2 не должно быть леса');
+  assert(world.obstacles.length === 0, 'на ступени 0 не должно быть леса');
   assert(!world.ride.avoiding, 'объезд включился без причины');
   assert(world.ride.x === 0, 'конь свернул сам');
 });
@@ -324,8 +335,8 @@ test('Лес: на опушке реже, чем в глубине', async () =>
 
 test('Под рукой — только ближняя полоса леса, а сам лес — весь', async () => {
   // На процедурном рельефе доступна вся долина, поэтому препятствия — весь лес.
-  const world = createWorld({ stage: 3, seed: 5 });
-  assert(world.trees.length > 200, `на ступени 3 нет леса: ${world.trees.length}`);
+  const world = createWorld({ stage: 2, seed: 5 });
+  assert(world.trees.length > 200, `на ступени 2 нет леса: ${world.trees.length}`);
   assert(world.obstacles.length > 0, 'нет препятствий');
   assert(world.obstacles.length <= world.trees.length, 'препятствий больше леса');
   const set = new Set(world.trees);
@@ -349,7 +360,7 @@ test('Под рукой — только ближняя полоса леса, �
 // ---------------------------------------------------------------- костры и цель
 
 test('Костёр зажигается, когда всадник проскакал рядом', () => {
-  const world = createWorld({ stage: 4, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   const fire = world.campfires[0];
   stepWorld(world, { throttle: 0.2, steer: 0 }, 1 / 60); // старт заезда
   // Проскакиваем мимо костра.
@@ -360,7 +371,7 @@ test('Костёр зажигается, когда всадник проска�
 });
 
 test('Метка ведёт к ближайшему незажжённому костру', () => {
-  const world = createWorld({ stage: 4, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   const t1 = findTarget(world.campfires, world.ride);
   assert(t1 && t1.distance > 0, 'нет цели');
   world.campfires[0].lit = true;
@@ -369,7 +380,7 @@ test('Метка ведёт к ближайшему незажжённому к�
 });
 
 test('Восемь костров — победа', () => {
-  const world = createWorld({ stage: 4, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   stepWorld(world, { throttle: 0.2, steer: 0 }, 1 / 60);
   for (const f of world.campfires) {
     world.ride.x = f.x;
@@ -381,7 +392,8 @@ test('Восемь костров — победа', () => {
 });
 
 test('Время вышло за 75 секунд — заезд окончен', () => {
-  const world = createWorld({ stage: 4, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
+  world.avalanche = null; // проверяем только правило времени: лавину убираем, иначе она догонит стоящего
   simulate(world, 76, { throttle: 0.03, steer: 0 });
   assert(world.timeLeft === 0, `осталось ${world.timeLeft}`);
   assert(world.status === 'lose' && world.reason === 'time', `статус ${world.status}/${world.reason}`);
@@ -390,14 +402,14 @@ test('Время вышло за 75 секунд — заезд окончен',
 // ---------------------------------------------------------------- лавина
 
 test('Лавина стоит, пока не нажали', () => {
-  const world = createWorld({ stage: 5, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 3, { throttle: 0, steer: 0 });
   assert(world.status === 'ready', `статус ${world.status}`);
   assert(world.avalanche.z === -45, `лавина уехала на ${world.avalanche.z}`);
 });
 
 test('Лавина стартует с первым нажатием', () => {
-  const world = createWorld({ stage: 5, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   stepWorld(world, { throttle: 0.2, steer: 0 }, 1 / 60);
   assert(world.status === 'running', 'заезд не начался');
   simulate(world, 1, { throttle: 0.2, steer: 0 });
@@ -405,7 +417,7 @@ test('Лавина стартует с первым нажатием', () => {
 });
 
 test('Лавина разгоняется со временем', () => {
-  const world = createWorld({ stage: 5, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 1, { throttle: 1, steer: 0 });
   const early = world.avalanche.speed;
   simulate(world, 39, { throttle: 1, steer: 0 });
@@ -425,7 +437,7 @@ test('Оторвался — лавина прибавляет; рядом — �
 });
 
 test('Стоящего всадника лавина догоняет', () => {
-  const world = createWorld({ stage: 5, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   simulate(world, 25, { throttle: 0.03, steer: 0 });
   assert(world.status === 'lose', `статус ${world.status}`);
   assert(world.reason === 'caught', `причина ${world.reason}`);
@@ -451,7 +463,7 @@ test('Засыпанный костёр нельзя зажечь', () => {
 });
 
 test('Победа важнее: если лавина застала у восьмого костра, заезд выигран', () => {
-  const world = createWorld({ stage: 5, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   stepWorld(world, { throttle: 0.2, steer: 0 }, 1 / 60);
   for (const f of world.campfires) {
     world.ride.x = f.x;
@@ -498,9 +510,9 @@ test('Клавиатура: W едет, S пятится, Shift — галоп',
 });
 
 test('Клавиатура: A и D поворачивают в разные стороны', () => {
-  const world = createWorld({ stage: 1, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   const spin = (code) => {
-    const w = createWorld({ stage: 1, seed: 5 });
+    const w = createWorld({ stage: 0, seed: 5 });
     const input = createInput(); // один и тот же ввод на все кадры, как в игре
     setKeys(input, new Set([code]));
     for (let i = 0; i < 60; i++) {
@@ -523,11 +535,107 @@ test('Стик перебивает клавиатуру, пока палец н
   assert(input.throttle > 0.9, `стик не перебил клавишу: ${input.throttle}`);
 });
 
+// ---------------------------------------------------------------- походки (ступень 3)
+
+// Прогон походки при постоянной скорости: возвращает наборы «сколько ног в воздухе»
+// и максимальное скольжение копыта на опоре (м).
+function runGait(speed, seconds = 20) {
+  const st = createGaitState();
+  const dt = 1 / 60;
+  let d = 0;
+  const air = new Map();
+  let frames = 0;
+  for (let i = 0; i < Math.round(seconds / dt); i++) {
+    d += speed * dt;
+    stepGait(st, { speed, dt, legLength: 0.88, forwardDistance: d });
+    if (i > 120) {
+      air.set(st.airborne, (air.get(st.airborne) || 0) + 1);
+      frames++;
+    }
+  }
+  let slip = 0;
+  for (const leg of LEGS) slip = Math.max(slip, st.slipMax[leg]);
+  const share = (n) => (air.get(n) || 0) / frames;
+  return { air, share, slip, state: st };
+}
+
+test('Походки: у каждой свой порядок копыт', () => {
+  assert(GAIT_FOOTFALL.walk.order.length === 4, 'в шаге не 4 такта');
+  assert(GAIT_FOOTFALL.walk.order.length === LEGS.length, 'в шаге должны участвовать все ноги');
+  // Рысь — диагональные пары: передняя-левая ходит с задней-правой, и наоборот.
+  assert(GAIT_FOOTFALL.trot.phase.fl === GAIT_FOOTFALL.trot.phase.hr, 'рысь не пара fl+hr');
+  assert(GAIT_FOOTFALL.trot.phase.fr === GAIT_FOOTFALL.trot.phase.hl, 'рысь не пара fr+hl');
+  // Галоп — 3 такта, порядок задняя → диагональ → передняя.
+  assert(GAIT_FOOTFALL.gallop.order.length === 3, 'в галопе не 3 такта');
+  assert(GAIT_FOOTFALL.gallop.phase.hr < GAIT_FOOTFALL.gallop.phase.fl, 'галоп не начинается с задней');
+});
+
+test('Походки: шаг — одна нога в воздухе, рысь — две', () => {
+  const walk = runGait(1.0);
+  assert(walk.share(1) > 0.98, `шаг: в воздухе не одна нога (${JSON.stringify([...walk.air])})`);
+  const trot = runGait(3.5);
+  assert(trot.share(2) > 0.9, `рысь: в воздухе не пара ног (${JSON.stringify([...trot.air])})`);
+});
+
+test('Походки: галоп — три такта и фаза висения (все четыре в воздухе)', () => {
+  const gal = runGait(11.0);
+  assert((gal.air.get(4) || 0) > 0, 'в галопе нет фазы висения');
+  assert(gal.share(3) + gal.share(4) > 0.5, 'галоп не держит 3–4 ноги в воздухе');
+});
+
+test('Походки: копыто на снегу не скользит (≤ 2 см)', () => {
+  for (const speed of [1, 2, 3, 4, 5, 7, 9, 11, 13]) {
+    const r = runGait(speed);
+    assert(r.slip <= 0.02, `скорость ${speed} м/с: копыто проехало ${(r.slip * 1000).toFixed(1)} мм`);
+  }
+});
+
+test('Походки: скорость смешивает аллюры по порогам 2 и 5 м/с', () => {
+  assert(dominantGait(1.2) === 'walk', 'до 2 м/с должен быть шаг');
+  assert(dominantGait(3.5) === 'trot', 'до 5 м/с должна быть рысь');
+  assert(dominantGait(9) === 'gallop', 'после 5 м/с должен быть галоп');
+  const pure = gaitWeights(1.2);
+  assert(pure.walk > 0.99, 'на 1.2 м/с аллюр не чистый шаг');
+  const pure2 = gaitWeights(9);
+  assert(pure2.gallop > 0.99, 'на 9 м/с аллюр не чистый галоп');
+  // Смешивание плавное: знаменатель не рвётся, веса всегда в сумме 1.
+  for (const v of [0, 1.9, 2.0, 2.1, 4.9, 5.0, 5.1, 13]) {
+    const w = gaitWeights(v);
+    near(w.walk + w.trot + w.gallop, 1, 1e-9, `сумма весов на ${v}`);
+  }
+});
+
+test('Походки: всадник облегчается в рыси и садится в галопе', () => {
+  assert(riderPost(3.5) > riderPost(1.0), 'в рыси всадник не поднимается');
+  assert(riderPost(3.5) > 0.5, 'в рыси всадник почти не встаёт');
+  assert(riderPost(11) < riderPost(3.5), 'в галопе всадник не садится');
+});
+
+test('Походки: поза ноги и корпуса — числа, а не NaN', () => {
+  const st = createGaitState();
+  let d = 0;
+  for (let i = 0; i < 600; i++) {
+    d += 4 * (1 / 60);
+    stepGait(st, { speed: 4, dt: 1 / 60, legLength: 0.88, forwardDistance: d });
+    for (const leg of LEGS) {
+      const p = legPose(st, leg);
+      assert(Number.isFinite(p.hipX) && Number.isFinite(p.kneeX) && Number.isFinite(p.pasternX), `нога ${leg}: угол не число`);
+    }
+    const b = bodyPose(st);
+    assert(Number.isFinite(b.roll) && Number.isFinite(b.headNod), 'корпус: угол не число');
+  }
+});
+
 // ---------------------------------------------------------------- ступени и целостность
 
-test('Ступень 0 работает всегда: едет и останавливается', () => {
+test('Ступень 0 работает всегда: вся база, ровная долина', () => {
   const world = createWorld({ stage: 0, seed: 5 });
-  assert(!world.avalanche && world.campfires.length === 0 && world.obstacles.length === 0, 'ступень 0 тащит лишнее');
+  // Ступень 0 — вся игра по первому промту: костры, лавина, олени есть; эрозии и леса нет.
+  assert(world.terrain.heightAt(0, 0) === 0, 'ступень 0 должна быть на ровной земле');
+  assert(world.campfires.length === 8, 'на ступени 0 нет костров');
+  assert(world.avalanche, 'на ступени 0 нет лавины');
+  assert(world.deer, 'на ступени 0 нет оленей');
+  assert(world.obstacles.length === 0, 'на ступени 0 не должно быть леса');
   simulate(world, 6, { throttle: 1, steer: 0 });
   assert(world.ride.speed > 5, 'на ступени 0 конь не едет');
   assert(world.ride.z > 20, 'на ступени 0 конь не сместился');
@@ -537,14 +645,20 @@ test('Ступень 0 работает всегда: едет и останав
 
 test('Ступени включаются по одной и накопительно', () => {
   const f = (i) => getStage(i).features;
-  assert(f(0).size === 0, 'нулевая ступень не пустая');
-  assert(getStage(1).has('gaits') && !getStage(0).has('gaits'), 'аллюры на неверной ступени');
-  assert(getStage(4).has('gaits') && getStage(4).has('obstacles') && getStage(4).has('campfires'), 'ступени не накопительные');
-  assert(!getStage(4).has('avalanche'), 'лавина пришла раньше времени');
-  assert(getStage(10).features.size === new Set(['gaits', 'joystick', 'obstacles', 'campfires', 'avalanche', 'hud', 'deer', 'snow', 'mountains', 'polish']).size, 'на последней ступени не всё');
+  const BASE = ['gaits', 'joystick', 'campfires', 'avalanche', 'hud', 'deer', 'snow', 'polish'];
+  // Ступень 0 — вся база по первому промту; эрозии и леса ещё нет.
+  for (const name of BASE) assert(f(0).has(name), `на ступени 0 нет «${name}»`);
+  assert(!f(0).has('mountains') && !f(0).has('obstacles'), 'эрозия или лес пришли на ступень 0');
+  // 1 — гидроэрозия, 2 — лес, 3 — модели и походки.
+  assert(f(1).has('mountains') && !f(1).has('obstacles'), 'эрозия не на своей ступени');
+  assert(f(2).has('mountains') && f(2).has('obstacles'), 'лес не на своей ступени');
+  assert(f(3).has('models'), 'ступень 3 без моделей');
+  assert(getStage(99).index === 3, 'номер ступени не зажимается');
+  // Накопительно: каждая ступень содержит предыдущую.
+  for (let i = 1; i <= 3; i++) for (const name of f(i - 1)) assert(f(i).has(name), `ступень ${i} потеряла «${name}»`);
 });
 
-test('Ступень 9: в гору едешь медленнее, чем по ровному', () => {
+test('Ступень 1: в гору едешь медленнее, чем по ровному', () => {
   const flat = FLAT();
   const hills = HILLS();
   const flatRide = createRideState({ terrain: flat, x: 0, z: 300, heading: 0 });
@@ -555,7 +669,7 @@ test('Ступень 9: в гору едешь медленнее, чем по �
 });
 
 test('Олени пугаются всадника и убегают', () => {
-  const world = createWorld({ stage: 7, seed: 5 });
+  const world = createWorld({ stage: 0, seed: 5 });
   const deer = world.deer.list[0];
   deer.x = 2;
   deer.z = 2;
@@ -574,7 +688,7 @@ test('Один seed — один заезд (детерминизм)', () => {
     [2, { throttle: -0.5, steer: 0 }],
   ];
   const run = () => {
-    const world = createWorld({ stage: 10, seed: 777 });
+    const world = createWorld({ stage: 3, seed: 777 });
     for (const [secs, cmd] of script) simulate(world, secs, cmd);
     return world;
   };
@@ -586,7 +700,7 @@ test('Один seed — один заезд (детерминизм)', () => {
 });
 
 test('Заезд не вылезает за границы долины', () => {
-  const world = createWorld({ stage: 10, seed: 5 });
+  const world = createWorld({ stage: 3, seed: 5 });
   for (const steer of [1, -1]) {
     simulate(world, 20, { throttle: 1, steer });
   }

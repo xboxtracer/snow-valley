@@ -54,7 +54,7 @@ export function resizeRenderContext(ctx, w = globalThis.innerWidth, h = globalTh
   ctx.camera.updateProjectionMatrix();
 }
 
-// Камера сзади и чуть выше. На ступени 10 добавляется сглаживание и «дыхание».
+// Камера сзади и чуть выше. Сглаживание и «дыхание» включаются по возможности polish.
 export function updateChaseCamera(camera, ride, dt, opts = {}) {
   const c = { ...CAMERA_DEFAULTS, ...opts };
   const fx = Math.sin(ride.heading);

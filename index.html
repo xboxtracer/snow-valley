@@ -44,6 +44,9 @@
           <div class="stat">
             <span class="label">Скорость</span><span id="stat-speed" class="value">0.0 м/с</span>
           </div>
+          <div class="stat hidden" id="block-slip">
+            <span class="label">Скольжение копыт</span><span id="stat-slip" class="value">—</span>
+          </div>
         </div>
 
         <div id="toast" class="toast"></div>
@@ -57,7 +60,7 @@
       </div>
       <div id="mouse-stick" aria-hidden="true"></div>
 
-      <!-- Переключатель ступеней 0..10 -->
+      <!-- Переключатель ступеней 0..3 -->
       <div id="stage-bar">
         <label for="stage-select">Ступень</label>
         <select id="stage-select"></select>

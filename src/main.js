@@ -65,7 +65,7 @@ async function boot() {
   const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
   if (!gl) throw new Error('Браузер не отдал WebGL');
 
-  // На ступени 9 и выше подгружаем настоящий рельеф, вырезанный водой.
+  // Со ступени 1 (гидроэрозия) подгружаем настоящий рельеф, вырезанный водой.
   // Нет карты — не беда: будет процедурный, игра всё равно запустится.
   let map = null;
   if (stage.has('mountains')) {
