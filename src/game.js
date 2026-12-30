@@ -15,6 +15,7 @@ import { createDeerView } from './view/deer.js';
 import { loadModels } from './view/models.js';
 import { createAnimalModel, ANIMAL_LEG_LENGTH } from './view/animal-model.js';
 import { createRiderModel } from './view/rider-model.js';
+import { createReins } from './view/reins.js';
 import { createSnow } from './view/snow.js';
 import { createAvalancheView } from './view/avalanche.js';
 import { createHud } from './view/hud.js';
@@ -98,8 +99,15 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
         scene.add(horseModel.group);
 
         const riderModel = createRiderModel(gltf.rider);
-        riderModel.group.position.set(0, 0.72, -0.22); // точка седла на спине модели
+        riderModel.group.position.set(0, 1.054, -0.22); // таз всадника — на подушке седла
         horseModel.group.add(riderModel.group);
+
+        // Поводья: тянутся от удил (кость головы коня) к рукам всадника.
+        const reins = createReins({
+          horseGroup: horseModel.group,
+          headBone: horseModel.bones.head,
+          handBones: [riderModel.bones.handL, riderModel.bones.handR],
+        });
 
         views.cubeHorse = views.horse;
         views.cubeRider = views.rider;
@@ -114,7 +122,13 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
             hoofSlip = m;
           },
         };
-        views.rider = { group: riderModel.group, update: (ride, dt) => riderModel.update(ride, dt) };
+        views.rider = {
+          group: riderModel.group,
+          update: (ride, dt) => {
+            riderModel.update(ride, dt);
+            reins.update();
+          },
+        };
         views.cubeHorse.group.visible = false;
       })
       .catch((err) => console.warn('Модели не загрузились, остаёмся на кубиках:', err?.message || err));

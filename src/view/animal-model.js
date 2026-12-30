@@ -16,7 +16,7 @@ import {
 import { boneMap, instanceOf, poseLocal } from './models.js';
 
 // Длина ноги от бедра до копыта (м) — по ней считается размах, чтобы копыто не скользило.
-export const ANIMAL_LEG_LENGTH = { horse: 0.88, deer: 0.72 };
+export const ANIMAL_LEG_LENGTH = { horse: 1.057, deer: 0.72 };
 
 export function createAnimalModel(gltf, opts = {}) {
   const group = new THREE.Group();
