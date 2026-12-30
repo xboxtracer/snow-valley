@@ -135,11 +135,19 @@ export function createMapTerrain(map, options = {}) {
     halfX: rideHalfX,
     zMin,
     zMax,
+    startZ,
+    zLen,
     cell,
     mountains: true,
     bounds,
     corridorHalf,
     corridorCenter,
+    // Полуширина прохода (дороги) в МИРОВЫХ метрах на данном z. Мир сжат
+    // поперёк в stretchX раз, поэтому карту переводим обратно тем же множителем.
+    // По этой полосе врезан ровный проход — по нему скачет конь, деревьев там нет.
+    corridorHalfWorld(z) {
+      return corridorHalf(startZ + z) * stretchX;
+    },
     heightAt,
     snowAt,
     gradientAt,

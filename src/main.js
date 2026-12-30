@@ -79,7 +79,8 @@ async function boot() {
   // Ступень 0 работает всегда: если что-то падает выше, предлагаем спуститься.
   let game;
   try {
-    game = createGame({ canvas, stage, storage: globalThis.localStorage, map });
+    const forestDebug = new URLSearchParams(globalThis.location.search).get('forest');
+    game = createGame({ canvas, stage, storage: globalThis.localStorage, map, forestDebug });
   } catch (err) {
     showError(err);
     return;

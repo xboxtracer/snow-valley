@@ -6,7 +6,7 @@
 
 import { makeRandom } from './random.js';
 import { createTerrain } from './terrain.js';
-import { generateForest } from './forest.js';
+import { generateForest, blockingSubset } from './forest.js';
 import { createRideState, stepRide, GAIT_BY_ID } from './ride.js';
 import { createCampfires, updateCampfires, countLit, findTarget } from './campfires.js';
 import { createAvalanche, stepAvalanche, gapToHorse } from './avalanche.js';
@@ -50,17 +50,17 @@ export function resetWorld(world) {
     ? createCampfires({ seed: world.seed + 21, terrain, count: world.rules.firesTotal })
     : [];
 
-  world.obstacles = st.has('obstacles')
+  // Лес: сажаем весь (десятки тысяч ёлок — их рисует один вызов), но для езды и
+  // камеры держим только ближнюю к проходу полосу — иначе каждый шаг перебирает всё.
+  world.trees = st.has('obstacles')
     ? generateForest({
         seed: world.seed + 7,
         terrain,
-        // На настоящем рельефе долина узкая — деревьев нужно меньше,
-        // иначе они стоят стеной поперёк прохода.
-        count: terrain.kind === 'map' ? 150 : 220,
         campfires: world.campfires,
         spawn: { ...world.rules.spawn, radius: 20 },
       })
     : [];
+  world.obstacles = blockingSubset(world.trees, terrain);
 
   world.ride = createRideState({
     terrain,

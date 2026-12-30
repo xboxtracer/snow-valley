@@ -4,7 +4,7 @@
 // Открывается как tests.html (нужен локальный сервер, см. serve.py).
 
 import { createTerrain } from '../src/sim/terrain.js';
-import { generateForest } from '../src/sim/forest.js';
+import { generateForest, circlesOverlap, blockingSubset, FOREST } from '../src/sim/forest.js';
 import { createWorld, stepWorld, simulate, resetWorld } from '../src/sim/world.js';
 import { createRideState, stepRide, gaitFromThrottle, findBlockingObstacle } from '../src/sim/ride.js';
 import { createCampfires, updateCampfires, findTarget } from '../src/sim/campfires.js';
@@ -244,6 +244,106 @@ test('Лес генерируется детерминированно и не �
     assert(!a.some((o) => Math.hypot(o.x - f.x, o.z - f.z) < 9), 'елка выросла на костре');
   }
   assert(!a.some((o) => Math.hypot(o.x, o.z) < 18), 'елка выросла на старте');
+});
+
+// ---------------------------------------------------------------- лес: диск Пуассона
+
+// Настоящий рельеф грузим один раз на все проверки леса.
+let _realMap = null;
+async function realMap() {
+  if (!_realMap) _realMap = await loadMap();
+  return _realMap;
+}
+
+test('Лес: круги деревьев не пересекаются (диск Пуассона)', async () => {
+  const t = createMapTerrain(await realMap());
+  const forest = generateForest({
+    seed: 42,
+    terrain: t,
+    count: 4000,
+    rocks: 0,
+    domain: { xMin: -340, xMax: 340, zMin: -200, zMax: 900 },
+  });
+  assert(forest.length > 500, `лес почти пуст: ${forest.length}`);
+  const cell = 7;
+  const grid = new Map();
+  const key = (cx, cz) => (cx + 4096) * 8192 + (cz + 4096);
+  forest.forEach((o, i) => {
+    const k = key(Math.floor(o.x / cell), Math.floor(o.z / cell));
+    const b = grid.get(k);
+    if (b) b.push(i);
+    else grid.set(k, [i]);
+  });
+  let bad = 0;
+  for (let i = 0; i < forest.length; i++) {
+    const a = forest[i];
+    const R = a.radius + 6.2;
+    for (let cz = Math.floor((a.z - R) / cell); cz <= Math.floor((a.z + R) / cell); cz++) {
+      for (let cx = Math.floor((a.x - R) / cell); cx <= Math.floor((a.x + R) / cell); cx++) {
+        const b = grid.get(key(cx, cz));
+        if (!b) continue;
+        for (const j of b) if (j > i && circlesOverlap(a, forest[j])) bad++;
+      }
+    }
+  }
+  assert(bad === 0, `круги пересекаются: ${bad} пар`);
+});
+
+test('Лес: ни на дороге, ни на скале, ни на круче', async () => {
+  const t = createMapTerrain(await realMap());
+  const forest = generateForest({
+    seed: 7,
+    terrain: t,
+    count: 4000,
+    rocks: 0,
+    domain: { xMin: -420, xMax: 420, zMin: -200, zMax: 900 },
+  });
+  assert(forest.length > 500, 'лес пуст');
+  for (const o of forest) {
+    assert(Math.abs(o.x) >= t.corridorHalfWorld(o.z) + FOREST.roadClear - 1e-6, 'ёлка на дороге');
+    const g = t.gradientAt(o.x, o.z);
+    assert(Math.hypot(g.dx, g.dz) <= FOREST.maxSlope + 1e-6, `ёлка на круче ${Math.hypot(g.dx, g.dz).toFixed(2)}`);
+    assert(t.snowAt(o.x, o.z) >= FOREST.minSnow - 1e-6, 'ёлка на голой скале');
+  }
+});
+
+test('Лес: на опушке реже, чем в глубине', async () => {
+  const t = createMapTerrain(await realMap());
+  const forest = generateForest({
+    seed: 3,
+    terrain: t,
+    count: 9000,
+    rocks: 0,
+    domain: { xMin: -320, xMax: 320, zMin: 0, zMax: 700 },
+  });
+  const band = (a, b) => forest.filter((o) => Math.abs(o.x) >= a && Math.abs(o.x) < b).length;
+  const edge = band(20, 45);
+  const deep = band(90, 170);
+  assert(deep > edge * 1.1, `в глубине не гуще: опушка ${edge}, глубина ${deep}`);
+});
+
+test('Под рукой — только ближняя полоса леса, а сам лес — весь', async () => {
+  // На процедурном рельефе доступна вся долина, поэтому препятствия — весь лес.
+  const world = createWorld({ stage: 3, seed: 5 });
+  assert(world.trees.length > 200, `на ступени 3 нет леса: ${world.trees.length}`);
+  assert(world.obstacles.length > 0, 'нет препятствий');
+  assert(world.obstacles.length <= world.trees.length, 'препятствий больше леса');
+  const set = new Set(world.trees);
+  for (const o of world.obstacles) assert(set.has(o), 'препятствие не из леса');
+
+  // На настоящем рельефе лес большой, а езде доступна лишь узкая полоса у прохода.
+  const t = createMapTerrain(await realMap());
+  const forest = generateForest({
+    seed: 1,
+    terrain: t,
+    count: 6000,
+    rocks: 0,
+    domain: { xMin: -320, xMax: 320, zMin: -200, zMax: 900 },
+  });
+  const near = blockingSubset(forest, t);
+  assert(near.length > 0, 'полоса препятствий пуста');
+  assert(near.length < forest.length / 3, `полоса не режет: ${near.length} из ${forest.length}`);
+  for (const o of near) assert(Math.abs(o.x) <= t.bounds.maxX + 8.001, 'в полосу попал далёкий');
 });
 
 // ---------------------------------------------------------------- костры и цель

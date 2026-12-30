@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createWorld, stepWorld, resetWorld, refreshDerived } from './sim/world.js';
 import { createRenderContext, updateChaseCamera, resizeRenderContext } from './view/scene.js';
 import { createTerrainMesh } from './view/terrain-mesh.js';
-import { createForestMesh } from './view/forest-mesh.js';
+import { createForestMesh, createForestCircles } from './view/forest-mesh.js';
 import { createHorse } from './view/horse.js';
 import { createRider } from './view/rider.js';
 import { createCampfireView } from './view/campfire.js';
@@ -20,7 +20,7 @@ import { clamp } from './sim/random.js';
 
 const FIXED_DT = 1 / 60;
 
-export function createGame({ canvas, stage, storage = globalThis.localStorage, map = null }) {
+export function createGame({ canvas, stage, storage = globalThis.localStorage, map = null, forestDebug = null }) {
   const ctx = createRenderContext(canvas);
   const scene = ctx.scene;
 
@@ -33,9 +33,31 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
   views.terrain = createTerrainMesh(world.terrain);
   scene.add(views.terrain);
 
-  if (world.obstacles.length) {
-    views.forest = createForestMesh(world.obstacles);
+  if (world.trees.length) {
+    views.forest = createForestMesh(world.trees, { renderer: ctx.renderer, fog: scene.fog });
     scene.add(views.forest);
+  }
+
+  // Отладочный вид «?forest=circles»: вид сверху, кольца деревьев — проверяем,
+  // что круги не пересекаются.
+  let debugCam = null;
+  if (forestDebug === 'circles' && world.trees.length) {
+    scene.add(createForestCircles(world.trees));
+    debugCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400);
+    debugCam.up.set(0, 0, -1);
+    debugCam.position.set(0, 460, 150);
+    debugCam.lookAt(0, 0, 150);
+    fitDebugCamera();
+  }
+  function fitDebugCamera() {
+    if (!debugCam) return;
+    const aspect = ctx.size.w / ctx.size.h;
+    const halfZ = 72;
+    debugCam.left = -halfZ * aspect;
+    debugCam.right = halfZ * aspect;
+    debugCam.top = halfZ;
+    debugCam.bottom = -halfZ;
+    debugCam.updateProjectionMatrix();
   }
 
   function buildCampfireView() {
@@ -147,6 +169,12 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
     last = now;
     clock += dtReal;
 
+    // Отладочный вид сверху: мир не двигаем, только показываем кольца.
+    if (debugCam) {
+      ctx.renderer.render(scene, debugCam);
+      return;
+    }
+
     acc += dtReal;
     let guard = 0;
     while (acc >= FIXED_DT && guard++ < 8) {
@@ -205,6 +233,7 @@ export function createGame({ canvas, stage, storage = globalThis.localStorage, m
 
   function onResize() {
     resizeRenderContext(ctx);
+    fitDebugCamera();
   }
   globalThis.addEventListener('resize', onResize);
 
